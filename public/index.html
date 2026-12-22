@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>Registry Event Monitor</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121c2e;--border:#25334a;--text:#e7eef8;--muted:#94a3b8;--green:#34d399;--red:#fb7185;--blue:#60a5fa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#14213a 0,transparent 44%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}.wrap{max-width:1160px;margin:auto;padding:36px 24px 64px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:28px}.eyebrow{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;margin:4px 0 6px}.sub,.muted{color:var(--muted)}.pill{border:1px solid var(--border);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:13px;white-space:nowrap}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0}.card,.panel{border:1px solid var(--border);background:linear-gradient(145deg,rgba(20,31,51,.96),rgba(15,24,40,.96));border-radius:16px}.card{padding:20px}.label{color:var(--muted);font-size:13px}.value{font-size:36px;font-weight:750;letter-spacing:-.04em;margin-top:8px}.issued{color:var(--green)}.revoked{color:var(--red)}.failed{color:#fbbf24}.grid{display:grid;grid-template-columns:1.35fr .85fr;gap:16px}.panel{padding:20px;min-width:0}.panel h2{font-size:17px;margin:0 0 15px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:560px;text-align:left}th{color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600}th,td{padding:12px 10px;border-bottom:1px solid rgba(37,51,74,.75)}td{font-size:13px}.tag{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;text-transform:uppercase}.tag.issued{background:#064e3b;color:#a7f3d0}.tag.revoked{background:#4c1d2b;color:#fecdd3}.tag.failed{background:#713f12;color:#fde68a}.hash{font-family:ui-monospace,SFMono-Regular,monospace;color:#cbd5e1}.empty{color:var(--muted);text-align:center;padding:22px}.alert{padding:15px;border:1px solid var(--border);border-radius:12px;background:#0d1727}.alert.active{border-color:#be123c;background:rgba(76,29,43,.48)}.alert-title{font-weight:700}.alert.active .alert-title{color:#fda4af}.alert p{margin:6px 0 0;color:var(--muted);font-size:13px}.meta{font-size:12px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}.error{display:none;color:#fecaca;background:#451a1a;border:1px solid #7f1d1d;border-radius:10px;padding:12px;margin:18px 0}.error.show{display:block}.foot{margin-top:18px;color:var(--muted);font-size:12px}@media(max-width:760px){.wrap{padding:24px 16px}.top{display:block}.pill{display:inline-block;margin-top:12px}.cards{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div><div class="eyebrow">School Library Registry · Live monitor</div><h1>Event monitor</h1><div class="sub">On-chain issues, revocations and failed transactions.</div></div>
+      <div class="pill"><span id="dot" class="dot"></span><span id="connection">Connecting</span></div>
+    </header>
+    <div id="error" class="error" role="alert"></div>
+    <section class="cards" aria-label="Registry totals">
+      <article class="card"><div class="label">Total issued</div><div id="issued" class="value issued">—</div></article>
+      <article class="card"><div class="label">Total revoked</div><div id="revoked" class="value revoked">—</div></article>
+      <article class="card"><div class="label">Failed transactions</div><div id="failed" class="value failed">—</div></article>
+    </section>
+    <section class="grid">
+      <article class="panel"><div class="panel-head"><h2>Latest 10 registry events</h2><span class="muted" id="event-count"></span></div>
+        <div class="table-wrap"><table><thead><tr><th>Type</th><th>Record / book</th><th>Transaction</th><th>Block</th></tr></thead><tbody id="events"><tr><td colspan="4" class="empty">Loading events…</td></tr></tbody></table></div>
+      </article>
+      <div>
+        <article class="panel"><h2>Failed transactions</h2><div class="table-wrap"><table><thead><tr><th>Transaction</th><th>Block</th><th>Time</th></tr></thead><tbody id="failures"><tr><td colspan="3" class="empty">Loading failures…</td></tr></tbody></table></div></article>
+        <article class="panel" style="margin-top:16px"><h2>Alert rule</h2><div id="alert" class="alert"><div class="alert-title" id="alert-title">Checking alert…</div><p id="alert-detail"></p></div></article>
+      </div>
+    </section>
+    <footer class="foot"><span id="network"></span><span id="scanned"></span><div>Refreshes automatically every 10 seconds. Event and failure data are persisted locally by the listener.</div></footer>
+  </main>
+  <script>
+    const short = (value, left = 10, right = 8) => value ? `${value.slice(0,left)}…${value.slice(-right)}` : '—';
+    const time = (value) => value ? new Date(value).toLocaleString() : '—';
+    async function json(url){const response=await fetch(url);const body=await response.json();if(!response.ok)throw new Error(body.error||`Request failed (${response.status})`);return body;}
+    function renderRows(target, rows, columns, empty){const body=document.getElementById(target);if(!rows.length){body.innerHTML=`<tr><td colspan="${columns}" class="empty">${empty}</td></tr>`;return;}body.innerHTML=rows.map((row)=>row).join('');}
+    async function refresh(){
+      try{
+        const [summary,events,failures]=await Promise.all([json('/api/summary'),json('/api/events'),json('/api/failures')]);
+        document.getElementById('error').classList.remove('show');document.getElementById('connection').textContent='Connected';document.getElementById('dot').style.background='var(--green)';
+        document.getElementById('issued').textContent=summary.issued;document.getElementById('revoked').textContent=summary.revoked;document.getElementById('failed').textContent=summary.failedTransactions;
+        document.getElementById('event-count').textContent=`${events.length} shown`;
+        renderRows('events',events.map((event)=>`<tr><td><span class="tag ${event.type}">${event.type}</span></td><td>${event.bookId?`${event.bookId}<div class="meta">${short(event.recordId)}</div>`:short(event.recordId)}</td><td class="hash">${short(event.transactionHash,8,6)}</td><td>${event.blockNumber}</td></tr>`),4,'No issue or revocation events found.');
+        renderRows('failures',failures.map((failure)=>`<tr><td class="hash">${short(failure.transactionHash,8,6)}</td><td>${failure.blockNumber}</td><td>${time(failure.timestamp)}</td></tr>`),3,'No failed transactions detected.');
+        const alert=document.getElementById('alert');alert.classList.toggle('active',summary.alert.triggered);
+        document.getElementById('alert-title').textContent=summary.alert.triggered?'Alert triggered':'Alert clear';
+        document.getElementById('alert-detail').textContent=`${summary.alert.rule}. Current window: ${summary.alert.recentFailures} failure(s).`;
+        document.getElementById('network').textContent=`Chain ${summary.chainId} · ${short(summary.contractAddress,8,6)} `;
+        document.getElementById('scanned').textContent=`· Last scanned block ${summary.lastScannedBlock}`;
+        if(summary.lastError)throw new Error(summary.lastError);
+      }catch(error){
+        document.getElementById('connection').textContent='Disconnected';document.getElementById('dot').style.background='var(--red)';
+        const box=document.getElementById('error');box.textContent=`Monitor setup or RPC error: ${error.message}`;box.classList.add('show');
+      }
+    }
+    refresh();setInterval(refresh,10000);
+  </script>
+</body>
+</html>
